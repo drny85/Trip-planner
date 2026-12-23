@@ -269,6 +269,8 @@ export const de: Shape<typeof en> = {
     signInToJoin: "Zum Beitreten anmelden",
   },
   undo: {
+    deleted: "{title} gelöscht",
+    deletedWithSteps: { one: "{title} gelöscht (+{count} Schritt)", other: "{title} gelöscht (+{count} Schritte)" },
     done: "{title} erledigt",
     doneWithSteps: { one: "{title} erledigt (+{count} Schritt)", other: "{title} erledigt (+{count} Schritte)" },
   },

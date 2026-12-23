@@ -76,10 +76,11 @@ export function UpNext() {
             >
               <p className="flex flex-wrap items-center gap-2 text-sm text-white/70">
                 {activity.startTime && <span className="rounded-md bg-white/15 px-2 py-0.5 font-semibold tabular-nums text-white">{f.time(activity.startTime)}</span>}
+                {/* One span, so the duration wraps with its category instead of alone on a line. */}
                 <span>
                   {badge.emoji} {badge.text}
+                  {activity.durationMinutes ? ` · ${f.duration(activity.durationMinutes)}` : null}
                 </span>
-                {activity.durationMinutes ? <span>· {f.duration(activity.durationMinutes)}</span> : null}
               </p>
               <h2 className="mt-2 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{activity.title}</h2>
               <p className="mt-2 line-clamp-2 max-w-2xl text-white/75">{activity.description}</p>
@@ -93,13 +94,16 @@ export function UpNext() {
           </AnimatePresence>
 
           <div className="mt-6 flex flex-wrap gap-2">
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              onClick={() => void toggleDone(target, true)}
-              className="rounded-full bg-white px-5 py-2.5 font-semibold text-slate-950 shadow-lg transition hover:bg-white/90"
-            >
-              ✓ {step ? t("upNext.doneWithStep") : t("upNext.markDone")}
-            </motion.button>
+            {/* Checking off a stop weeks before the trip isn't what this card is for. */}
+            {next.startsInDays <= 1 && (
+              <motion.button
+                whileTap={{ scale: 0.96 }}
+                onClick={() => void toggleDone(target, true)}
+                className="rounded-full bg-white px-5 py-2.5 font-semibold text-slate-950 shadow-lg transition hover:bg-white/90"
+              >
+                ✓ {step ? t("upNext.doneWithStep") : t("upNext.markDone")}
+              </motion.button>
+            )}
             <a
               href={links.directions(activity)}
               target="_blank"
@@ -118,7 +122,11 @@ export function UpNext() {
             )}
             <Link
               href={`/trips/${trip._id}#day-${day._id}`}
-              className="rounded-full px-5 py-2.5 font-semibold text-white/80 transition hover:text-white active:scale-[0.97]"
+              className={
+                next.startsInDays > 1
+                  ? "rounded-full bg-white px-5 py-2.5 font-semibold text-slate-950 shadow-lg transition hover:bg-white/90 active:scale-[0.97]"
+                  : "rounded-full bg-white/15 px-5 py-2.5 font-semibold backdrop-blur transition hover:bg-white/25 active:scale-[0.97]"
+              }
             >
               {t("upNext.openTrip")} →
             </Link>

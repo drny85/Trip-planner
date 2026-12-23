@@ -4,6 +4,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import { findNode, flatten, insertNode, mapTree, removeNode } from "../convex/lib/tree";
 import type { TripDetails } from "../convex/lib/types";
 import { applyCompletion, withProgress } from "./offline";
+import { retimeAfterMove } from "../convex/lib/retime";
 
 /**
  * Optimistic updates shared by web and mobile. Use them like:
@@ -33,7 +34,14 @@ export function optimisticMove(
     if (!moving) return trip;
     if (args.toParentId && flatten([moving]).some((n) => n._id === args.toParentId)) return trip;
     const relocated = { ...moving, subTripId: args.toSubTripId, children: mapTree(moving.children, (c) => ({ ...c, subTripId: args.toSubTripId })) };
-    return {
+    const listOf = (subTrips: TripDetails["subTrips"], subTripId: Id<"subTrips">, parentId: Id<"activities"> | undefined) => {
+      const day = subTrips.find((s) => s._id === subTripId);
+      if (!day) return [];
+      return parentId ? (findNode(day.activities, parentId)?.children ?? []) : day.activities;
+    };
+    const sameList = moving.subTripId === args.toSubTripId && moving.parentId === args.toParentId;
+    const destBefore = listOf(trip.subTrips, args.toSubTripId, args.toParentId);
+    const moved = {
       ...trip,
       subTrips: trip.subTrips.map((s) => {
         const without = removeNode(s.activities, args.activityId);
@@ -41,6 +49,15 @@ export function optimisticMove(
           ? { ...s, activities: insertNode(without, args.toParentId, args.toIndex, relocated) }
           : { ...s, activities: without };
       }),
+    };
+    // Same start-time rule as the server (lib/retime.ts), so nothing jumps when it answers.
+    const times = retimeAfterMove(destBefore, listOf(moved.subTrips, args.toSubTripId, args.toParentId), args.activityId, sameList);
+    if (times.size === 0) return moved;
+    return {
+      ...moved,
+      subTrips: moved.subTrips.map((s) =>
+        s._id === args.toSubTripId ? { ...s, activities: mapTree(s.activities, (a) => (times.has(a._id) ? { ...a, startTime: times.get(a._id) } : a)) } : s,
+      ),
     };
   });
 }

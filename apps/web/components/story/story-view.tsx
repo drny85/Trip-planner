@@ -61,7 +61,7 @@ export function StoryView({ story, showTitle = true }: { story: StoryData; showT
           key={c.subTripId}
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-60px" }}
+          viewport={{ once: true, margin: "-60px 0px" }}
           transition={{ duration: 0.5, ease: EASE_OUT, delay: i === 0 ? 0.05 : 0 }}
         >
           <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest" style={{ color: dayColor(c.dayNumber) }}>

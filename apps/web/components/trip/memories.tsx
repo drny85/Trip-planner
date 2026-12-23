@@ -158,7 +158,7 @@ export function MemoriesGallery({ subTrips }: { subTrips: { _id: string; dayNumb
                   key={p._id}
                   initial={{ opacity: 0, y: 12 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: "-40px" }}
+                  viewport={{ once: true, margin: "-40px 0px" }}
                   transition={{ duration: 0.4, ease: EASE_OUT, delay: Math.min(i, 6) * 0.04 }}
                   className="mb-3 break-inside-avoid"
                 >

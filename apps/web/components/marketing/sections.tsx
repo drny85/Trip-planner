@@ -146,7 +146,7 @@ export function HowItWorks() {
               key={h}
               initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-40px" }}
+              viewport={{ once: true, margin: "-40px 0px" }}
               transition={{ duration: 0.5, ease: EASE_OUT, delay: i * 0.08 }}
               className="flex items-start gap-4 rounded-3xl border border-border bg-card/80 p-5"
             >
@@ -192,7 +192,7 @@ function InViewPhone() {
         setTimeout(() => setPhase(2), 1400);
         setTimeout(() => setPhase(3), 2600);
       }}
-      viewport={{ once: true, margin: "-80px" }}
+      viewport={{ once: true, margin: "-80px 0px" }}
     >
       <PhoneMock phase={phase} />
     </motion.div>
@@ -330,7 +330,7 @@ export function Features() {
           key={feat.title}
           initial={{ opacity: 0, y: 40, rotateX: 12 }}
           whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-          viewport={{ once: true, margin: "-60px" }}
+          viewport={{ once: true, margin: "-60px 0px" }}
           transition={{ duration: 0.7, ease: EASE_OUT, delay: i * 0.1 }}
         >
           <TiltCard className="h-full">
@@ -402,7 +402,7 @@ export function ParallaxGallery() {
                 key={p.id}
                 initial={{ opacity: 0, scale: 0.92 }}
                 whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true, margin: "-40px" }}
+                viewport={{ once: true, margin: "-40px 0px" }}
                 transition={{ duration: 0.7, ease: EASE_OUT, delay: i * 0.08 }}
                 className="group relative overflow-hidden rounded-3xl shadow-lg ring-1 ring-border"
               >
@@ -434,7 +434,7 @@ export function FinalCta() {
       <motion.div
         initial={{ opacity: 0, y: 40, scale: 0.97 }}
         whileInView={{ opacity: 1, y: 0, scale: 1 }}
-        viewport={{ once: true, margin: "-80px" }}
+        viewport={{ once: true, margin: "-80px 0px" }}
         transition={{ duration: 0.8, ease: EASE_OUT }}
         className="conic-border relative isolate overflow-hidden rounded-[2.5rem] p-[2px]"
       >
@@ -505,7 +505,7 @@ export function SectionTitle({ eyebrow, title, center }: { eyebrow: string; titl
     <motion.div
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
+      viewport={{ once: true, margin: "-60px 0px" }}
       transition={{ duration: 0.6, ease: EASE_OUT }}
       className={`mb-10 ${center ? "text-center" : ""}`}
     >

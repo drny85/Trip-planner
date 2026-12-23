@@ -5,7 +5,7 @@ import type { Id } from "@trip/backend/dataModel";
 import { optimisticMove } from "@trip/backend/optimistic";
 import type { PublicTripDetails, TripDetails } from "@trip/backend/types";
 import { useI18n } from "@trip/i18n/react";
-import { cn, dayTitle } from "@trip/ui";
+import { cn, dayTitle, tripLength } from "@trip/ui";
 import { useMutation, useQuery } from "convex/react";
 import { AnimatePresence, LayoutGroup, animate, motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
 import Link from "next/link";
@@ -25,6 +25,7 @@ import { GroupVotes } from "./group-votes";
 import { JournalProvider, TripStory } from "./journal";
 import { MemoriesGallery, MemoriesProvider } from "./memories";
 import { PackingList } from "./packing-list";
+import { usePendingRemoves } from "@/components/undo-toast";
 import { DayExtras } from "./replan-day";
 import { SplitCosts } from "./split-costs";
 import { DayMap } from "./day-map";
@@ -102,6 +103,7 @@ type DragState = { activityId: Id<"activities"> } | null;
 function Itinerary({ trip, mode, storyToken }: { trip: PublicTripDetails | TripDetails; mode: "owner" | "member" | "public"; storyToken?: string }) {
   const readOnly = mode !== "owner";
   const canCheck = mode !== "public";
+  const pendingRemoves = usePendingRemoves();
   const move = useMutation(api.activities.move).withOptimisticUpdate(optimisticMove);
   const [dragging, setDragging] = useState<DragState>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -191,15 +193,15 @@ function Itinerary({ trip, mode, storyToken }: { trip: PublicTripDetails | TripD
                 <motion.div
                   initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
                   whileInView={{ scale: 1, rotate: 0, opacity: 1 }}
-                  viewport={{ once: true, margin: "-80px" }}
+                  viewport={{ once: true, margin: "-80px 0px" }}
                   transition={{ type: "spring", bounce: 0.5, duration: 0.7 }}
                   className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-emerald-500 text-primary-foreground shadow-lg shadow-primary/25"
                 >
                   <span className="text-[10px] font-semibold uppercase leading-none tracking-wider opacity-80">{t("trip.day")}</span>
                   <span className="-mt-2 text-xl font-extrabold leading-none">{subTrip.dayNumber}</span>
                 </motion.div>
-                <div className="min-w-0">
-                  <h2 className="truncate text-2xl font-bold tracking-tight">{dayTitle(subTrip.title)}</h2>
+                <div className="min-w-0 flex-1">
+                  <h2 className="line-clamp-2 text-balance text-xl font-bold leading-tight tracking-tight sm:text-2xl">{dayTitle(subTrip.title)}</h2>
                   <p className="text-sm text-muted-foreground">
                     {[subTrip.date && f.weekday(subTrip.date), subTrip.location, t("trip.stops", { count: subTrip.activities.length })]
                       .filter(Boolean)
@@ -211,7 +213,7 @@ function Itinerary({ trip, mode, storyToken }: { trip: PublicTripDetails | TripD
 
               <DayMap activities={subTrip.activities} />
 
-              <ol className="relative ml-7 border-l-2 border-dashed border-border pl-8">
+              <ol className="relative ml-3 border-l-2 border-dashed border-border pl-5 sm:ml-7 sm:pl-8">
                 <TimelineFill />
                 <AnimatePresence initial={false}>
                   {subTrip.activities.map((activity, index) => (
@@ -232,6 +234,8 @@ function Itinerary({ trip, mode, storyToken }: { trip: PublicTripDetails | TripD
                         e.preventDefault();
                         drop(subTrip._id, index);
                       }}
+                      // Deleted, still inside its Undo time (kept in the list so indexes stay right).
+                      hidden={pendingRemoves.hidden.has(activity._id)}
                       className="relative pb-6"
                     >
                       {dropTarget === activity._id && dragging?.activityId !== activity._id && (
@@ -355,7 +359,8 @@ function Stats({ trip, readOnly }: { trip: PublicTripDetails; readOnly: boolean 
   const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
   const { t } = useI18n();
   const stats = [
-    { label: t("trip.statDays"), value: trip.subTrips.length, suffix: "" },
+    // From the dates, not the sections: a multi-day leg ("Kyoto, days 4-5") is one section.
+    { label: t("trip.statDays"), value: tripLength(trip.startDate, trip.endDate) || trip.subTrips.length, suffix: "" },
     { label: t("trip.statActivities"), value: total, suffix: "" },
     { label: t("trip.statDone"), value: percent, suffix: "%" },
   ];
@@ -402,7 +407,7 @@ function DaySection({ id, children }: { id: string; children: ReactNode }) {
       data-day={id}
       initial={{ opacity: 0, y: 32 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
+      viewport={{ once: true, margin: "-80px 0px" }}
       transition={{ duration: 0.6, ease: EASE_OUT }}
       className="mt-10"
     >
@@ -429,7 +434,7 @@ function RevealOnScroll({ index, children }: { index: number; children: ReactNod
     <motion.div
       initial={{ opacity: 0, x: -24 }}
       whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
+      viewport={{ once: true, margin: "-40px 0px" }}
       transition={{ duration: 0.5, ease: EASE_OUT, delay: Math.min(index, 4) * 0.06 }}
     >
       {children}

@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@trip/backend/api";
-import { optimisticMove, optimisticRemove } from "@trip/backend/optimistic";
+import { optimisticMove } from "@trip/backend/optimistic";
 import type { Activity, PublicTripDetails } from "@trip/backend/types";
 import { useI18n } from "@trip/i18n/react";
 import { cn, getCategory, googlePhotoCredit, links } from "@trip/ui";
@@ -18,7 +18,7 @@ import { BookingChip } from "./bookings";
 import { ActivityPhotos } from "./memories";
 import { SubActivities } from "./sub-activities";
 import { VoteBar } from "./group-votes";
-import { useToggleDone } from "@/components/undo-toast";
+import { usePendingRemoves, useToggleDone } from "@/components/undo-toast";
 import { DiscussButton } from "./trip-chat";
 
 type Props = {
@@ -37,7 +37,7 @@ type Props = {
 export function ActivityItem({ activity, trip, index, count, isDragging, onDragStart, onDragEnd, readOnly = false, canCheck = !readOnly }: Props) {
   const toggleDone = useToggleDone();
   const move = useMutation(api.activities.move).withOptimisticUpdate(optimisticMove);
-  const remove = useMutation(api.activities.remove).withOptimisticUpdate(optimisticRemove);
+  const { removeLater } = usePendingRemoves();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [showPlace, setShowPlace] = useState(false);
@@ -58,7 +58,7 @@ export function ActivityItem({ activity, trip, index, count, isDragging, onDragS
         disabled={!canCheck}
         whileTap={canCheck ? { scale: 0.85 } : undefined}
         className={cn(
-          "absolute -left-[3.15rem] top-5 z-10 grid h-8 w-8 place-items-center rounded-full border-2 text-sm font-bold shadow-sm transition-colors duration-200",
+          "absolute -left-[2.4rem] top-5 sm:-left-[3.15rem] z-10 grid h-8 w-8 place-items-center rounded-full border-2 text-sm font-bold shadow-sm transition-colors duration-200",
           done ? "border-success bg-success text-card" : "border-border bg-card",
           canCheck && !done && "hover:border-primary",
         )}
@@ -239,9 +239,7 @@ export function ActivityItem({ activity, trip, index, count, isDragging, onDragS
               </select>
               <IconButton
                 label={t("activity.delete")}
-                onClick={() => {
-                  if (confirm(t("activity.deleteConfirm", { title: activity.title }))) void remove({ activityId: activity._id });
-                }}
+                onClick={() => removeLater(activity, t("undo.deleted", { title: activity.title }))}
               >
                 🗑
               </IconButton>
