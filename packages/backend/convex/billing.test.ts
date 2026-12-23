@@ -78,11 +78,13 @@ test("subscribers can start trips and keep up to 3 upcoming", async () => {
   await t.run((ctx) => ctx.db.patch("trips", first, { startDate: "2020-01-01", endDate: "2020-01-03" }));
   expect(await ana.query(api.billing.status, {})).toMatchObject({ upcoming: 2, blocked: null });
 
-  // Canceled: access lasts until the paid period ends.
-  vi.setSystemTime(new Date("2026-11-05T12:00:00Z"));
-  await t.mutation(internal.billing.save, { userId: "user_ana", subscribed: true, periodEnd: Date.parse("2026-12-01") });
+  // Canceled: access lasts until the paid period ends. Convex functions in
+  // convex-test read the real clock, not the faked one, so dates are relative to it.
+  const now = vi.getRealSystemTime();
+  const day = 24 * 60 * 60 * 1000;
+  await t.mutation(internal.billing.save, { userId: "user_ana", subscribed: true, periodEnd: now + 20 * day });
   expect(await ana.query(api.billing.tripLocked, { tripId: first })).toMatchObject({ locked: false });
-  vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
+  await t.mutation(internal.billing.save, { userId: "user_ana", subscribed: true, periodEnd: now - day });
   expect(await ana.query(api.billing.tripLocked, { tripId: first })).toMatchObject({ locked: true });
 });
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { api } from "@trip/backend/api";
 import {
   BUDGET_EMOJI,
   BUDGETS,
@@ -21,11 +20,11 @@ import {
 } from "@trip/backend/interview";
 import { localeNames } from "@trip/i18n";
 import { useI18n } from "@trip/i18n/react";
-import { useAction } from "convex/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
 import { EASE_OUT, layoutSpring } from "@/lib/motion";
+import { usePlanTrip } from "@/lib/use-plan-trip";
 import { Planning } from "./planning";
 
 const POPULAR = [
@@ -45,14 +44,12 @@ const ORDER: Step[] = [...INTERVIEW_STEPS, "review"];
  * review. The answers go to the planner as exact rules (lib/interview.ts).
  */
 export function TripInterview({ onTypeInstead }: { onTypeInstead: () => void }) {
-  const generate = useAction(api.ai.generateTrip);
   const router = useRouter();
+  const { plan, planning: loading, startedAt, error } = usePlanTrip((tripId) => router.push(`/trips/${tripId}`));
   const { t, f, locale } = useI18n();
   const [answers, setAnswers] = useState<TripPreferences>({ destination: "", interests: [] });
   const [step, setStep] = useState<Step>("where");
   const [direction, setDirection] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const months = useMemo(() => upcomingMonths(6), []);
   const text = { t: t as (key: string, vars?: Record<string, string | number>) => string, month: f.month };
 
@@ -72,19 +69,10 @@ export function TripInterview({ onTypeInstead }: { onTypeInstead: () => void }) 
   const hasDestination = answers.destination.trim().length >= 2;
 
   const submit = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const tripId = await generate({ prompt: summaryPrompt(answers, text), language: locale, preferences: answers });
-      router.push(`/trips/${tripId}`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "";
-      setError(message.match(/Uncaught Error: (.*?)(\n|$)/)?.[1] ?? t("common.somethingWrong"));
-      setLoading(false);
-    }
+    await plan({ prompt: summaryPrompt(answers, text), language: locale, preferences: answers });
   };
 
-  if (loading) return <Planning prompt={summaryParts(answers, text).join(" · ")} />;
+  if (loading) return <Planning prompt={summaryParts(answers, text).join(" · ")} startedAt={startedAt} />;
 
   const stepNumber = Math.min(index + 1, INTERVIEW_STEPS.length);
 

@@ -56,13 +56,15 @@ const SAMPLES = Array.from({ length: 41 }, (_, i) => i / 40);
 const TRAIL = Array.from({ length: 26 }, (_, i) => i / 25);
 
 /** Milliseconds since the component mounted, updated a few times a second. */
-function useElapsed(every = 250) {
+function useElapsed(since?: number, every = 250) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
-    const start = Date.now();
-    const id = setInterval(() => setElapsed(Date.now() - start), every);
+    const start = since ?? Date.now();
+    const tick = () => setElapsed(Math.max(0, Date.now() - start));
+    tick();
+    const id = setInterval(tick, every);
     return () => clearInterval(id);
-  }, [every]);
+  }, [since, every]);
   return elapsed;
 }
 
@@ -71,9 +73,9 @@ function useElapsed(every = 250) {
  * route at the pace of the progress bar and drops a stop for each stage, a checklist
  * shows what's happening, and a card serves travel facts to read while waiting.
  */
-export function Planning({ prompt }: { prompt?: string }) {
+export function Planning({ prompt, startedAt }: { prompt?: string; startedAt?: number }) {
   const { t } = useI18n();
-  const elapsed = useElapsed();
+  const elapsed = useElapsed(startedAt);
   const stage = planningStage(elapsed);
   const progress = planningProgress(elapsed);
 
@@ -118,6 +120,10 @@ export function Planning({ prompt }: { prompt?: string }) {
       <Animated.Text key={elapsed > PLANNING_SLOW_AFTER ? "slow" : "usual"} entering={FadeIn.duration(300)} className="text-center text-sm text-muted-foreground">
         {elapsed > PLANNING_SLOW_AFTER ? t("planning.slow") : t("generate.usuallyTakes")}
       </Animated.Text>
+      <View className="flex-row items-center gap-2.5 rounded-2xl bg-muted px-4 py-3">
+        <Icon name="lockScreen" size={16} colorVar="--color-muted-foreground" />
+        <Text className="flex-1 text-sm text-muted-foreground">{t("planning.background")}</Text>
+      </View>
     </Animated.View>
   );
 }

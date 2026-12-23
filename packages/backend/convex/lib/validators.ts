@@ -110,3 +110,25 @@ export type TripTreeInput = Infer<typeof tripTreeInput>;
 /** How an expense is divided. See SplitMode in lib/settle.ts. */
 export const splitMode = v.union(v.literal("equal"), v.literal("exact"), v.literal("shares"), v.literal("percent"));
 export const splitInput = v.object({ mode: splitMode, people: v.array(v.string()), values: v.optional(v.array(v.number())) });
+
+/** What the traveler asked for when planning a trip with AI (ai.generateTrip, planning.start). */
+export const planRequest = v.object({
+  prompt: v.string(),
+  /** App language ("es", "ja", …). The itinerary is written in it. Defaults to English. */
+  language: v.optional(v.string()),
+  /** "Hidden gems": favour places locals love over the big tourist sights. */
+  localFocus: v.optional(v.boolean()),
+  /** Answers from the guided interview (lib/interview.ts), followed as exact rules. */
+  preferences: v.optional(
+    v.object({
+      destination: v.string(),
+      days: v.optional(v.number()),
+      month: v.optional(v.string()),
+      travelers: v.optional(v.string()),
+      budget: v.optional(v.string()),
+      pace: v.optional(v.string()),
+      interests: v.optional(v.array(v.string())),
+      notes: v.optional(v.string()),
+    }),
+  ),
+});

@@ -7,9 +7,10 @@ import { i18nNow } from "./i18n";
 
 Notifications.setNotificationHandler({
   handleNotification: async (n) => {
-    // A chat message for the chat you're looking at is already on screen.
+    // A chat message for the chat you're looking at is already on screen, and a
+    // "trip planned" push is only for when the app is closed: open, it shows the trip itself.
     const data = n.request.content.data;
-    const quiet = data?.screen === "chat" && isChatVisible(data.tripId);
+    const quiet = (data?.screen === "chat" && isChatVisible(data.tripId)) || data?.screen === "planned";
     return { shouldShowBanner: !quiet, shouldShowList: !quiet, shouldPlaySound: false, shouldSetBadge: false };
   },
 });

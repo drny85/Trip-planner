@@ -1,8 +1,8 @@
 import { deleteTripChat } from "./chat";
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { deleteTripBookings } from "./bookings";
 import { deleteTripFares } from "./fares";
 import { translator } from "@trip/i18n";
@@ -247,16 +247,22 @@ export const remove = mutation({
 /** Saves a trip tree produced by `ai.generateTrip`. Internal: only the action calls it. */
 export const saveGenerated = internalMutation({
   args: { userId: v.string(), prompt: v.string(), model: v.string(), tree: tripTreeInput },
-  handler: async (ctx, { userId, prompt, model, tree }) => {
-    const allowance = await tripAllowance(ctx, userId);
-    if (allowance.blocked) {
-      const t = translator(await languageOf(ctx, userId));
-      throw new Error(t(allowance.blocked === "subscribe" ? "errors.subscribeForMore" : "errors.tooManyUpcoming", { max: allowance.maxUpcoming }));
-    }
-    await countTrip(ctx, userId);
-    const tripId = await insertTripTree(ctx, { userId, tree, prompt, aiModel: model, isAIGenerated: true });
-    // Real photos of each place replace the stock ones in the background.
-    await ctx.scheduler.runAfter(0, internal.photos.enrichTrip, { tripId });
-    return tripId;
-  },
+  handler: (ctx, args) => saveGeneratedTrip(ctx, args),
 });
+
+/** Saves an AI-planned trip after checking the plan again. Throws in the user's language. */
+export async function saveGeneratedTrip(
+  ctx: MutationCtx,
+  { userId, prompt, model, tree }: { userId: string; prompt: string; model: string; tree: Infer<typeof tripTreeInput> },
+) {
+  const allowance = await tripAllowance(ctx, userId);
+  if (allowance.blocked) {
+    const t = translator(await languageOf(ctx, userId));
+    throw new Error(t(allowance.blocked === "subscribe" ? "errors.subscribeForMore" : "errors.tooManyUpcoming", { max: allowance.maxUpcoming }));
+  }
+  await countTrip(ctx, userId);
+  const tripId = await insertTripTree(ctx, { userId, tree, prompt, aiModel: model, isAIGenerated: true });
+  // Real photos of each place replace the stock ones in the background.
+  await ctx.scheduler.runAfter(0, internal.photos.enrichTrip, { tripId });
+  return tripId;
+}
