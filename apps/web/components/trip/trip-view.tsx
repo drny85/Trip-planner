@@ -25,6 +25,7 @@ import { GroupVotes } from "./group-votes";
 import { JournalProvider, TripStory } from "./journal";
 import { MemoriesGallery, MemoriesProvider } from "./memories";
 import { PackingList } from "./packing-list";
+import { usePendingRemoves } from "@/components/undo-toast";
 import { DayExtras } from "./replan-day";
 import { SplitCosts } from "./split-costs";
 import { DayMap } from "./day-map";
@@ -102,6 +103,7 @@ type DragState = { activityId: Id<"activities"> } | null;
 function Itinerary({ trip, mode, storyToken }: { trip: PublicTripDetails | TripDetails; mode: "owner" | "member" | "public"; storyToken?: string }) {
   const readOnly = mode !== "owner";
   const canCheck = mode !== "public";
+  const pendingRemoves = usePendingRemoves();
   const move = useMutation(api.activities.move).withOptimisticUpdate(optimisticMove);
   const [dragging, setDragging] = useState<DragState>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -232,6 +234,8 @@ function Itinerary({ trip, mode, storyToken }: { trip: PublicTripDetails | TripD
                         e.preventDefault();
                         drop(subTrip._id, index);
                       }}
+                      // Deleted, still inside its Undo time (kept in the list so indexes stay right).
+                      hidden={pendingRemoves.hidden.has(activity._id)}
                       className="relative pb-6"
                     >
                       {dropTarget === activity._id && dragging?.activityId !== activity._id && (

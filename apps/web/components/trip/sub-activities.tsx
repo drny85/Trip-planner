@@ -2,7 +2,8 @@
 
 import { api } from "@trip/backend/api";
 import type { Id } from "@trip/backend/dataModel";
-import { optimisticMove, optimisticRemove } from "@trip/backend/optimistic";
+import { optimisticMove } from "@trip/backend/optimistic";
+import { usePendingRemoves } from "@/components/undo-toast";
 import type { Activity } from "@trip/backend/types";
 import { useI18n } from "@trip/i18n/react";
 import { cn, fallbackPhoto } from "@trip/ui";
@@ -34,6 +35,7 @@ export function SubActivities({
   adding?: boolean;
   onAddDone?: () => void;
 }) {
+  const { hidden } = usePendingRemoves();
   if (parent.children.length === 0 && !adding) return null;
   return (
     <ul className={cn("flex flex-col gap-1.5", depth === 1 ? "mt-2 pl-3 sm:pl-6" : "mt-1.5 pl-3 sm:pl-6")}>
@@ -46,6 +48,7 @@ export function SubActivities({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, transition: { duration: 0.15 } }}
             transition={layoutSpring}
+            hidden={hidden.has(child._id)}
             className="relative before:absolute before:-left-3 before:top-0 before:h-5 before:w-3 before:rounded-bl-lg before:border-b-2 before:border-l-2 before:border-border sm:before:-left-4 sm:before:w-4"
           >
             <SubActivityRow
@@ -87,7 +90,7 @@ function SubActivityRow({
 }) {
   const toggleDone = useToggleDone();
   const move = useMutation(api.activities.move).withOptimisticUpdate(optimisticMove);
-  const remove = useMutation(api.activities.remove).withOptimisticUpdate(optimisticRemove);
+  const { removeLater } = usePendingRemoves();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState(true);
@@ -178,8 +181,7 @@ function SubActivityRow({
             <SmallButton
               label={t("activity.delete")}
               onClick={() => {
-                const question = nested ? t("steps.deleteWithSteps", { title: activity.title, count: nested }) : t("steps.deleteConfirm", { title: activity.title });
-                if (confirm(question)) void remove({ activityId: activity._id });
+                removeLater(activity, nested ? t("undo.deletedWithSteps", { title: activity.title, count: nested }) : t("undo.deleted", { title: activity.title }));
               }}
             >
               🗑

@@ -269,6 +269,8 @@ export const pt: Shape<typeof en> = {
     signInToJoin: "Entre para participar",
   },
   undo: {
+    deleted: "{title} excluído",
+    deletedWithSteps: { one: "{title} excluído (+{count} etapa)", other: "{title} excluído (+{count} etapas)" },
     done: "{title} feito",
     doneWithSteps: { one: "{title} feito (+{count} passo)", other: "{title} feito (+{count} passos)" },
   },

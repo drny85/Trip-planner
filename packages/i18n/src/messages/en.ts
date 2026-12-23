@@ -266,6 +266,8 @@ export const en = {
     signInToJoin: "Sign in to join",
   },
   undo: {
+    deleted: "{title} deleted",
+    deletedWithSteps: { one: "{title} deleted (+{count} step)", other: "{title} deleted (+{count} steps)" },
     done: "{title} done",
     doneWithSteps: { one: "{title} done (+{count} step)", other: "{title} done (+{count} steps)" },
   },

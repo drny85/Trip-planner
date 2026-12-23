@@ -269,6 +269,8 @@ export const ja: Shape<typeof en> = {
     signInToJoin: "ログインして参加",
   },
   undo: {
+    deleted: "{title}を削除しました",
+    deletedWithSteps: { other: "{title}を削除しました（+{count}ステップ）" },
     done: "{title}を完了",
     doneWithSteps: { other: "{title}を完了（+{count}ステップ）" },
   },
