@@ -360,7 +360,7 @@ function TimelineRow({ stop, leg, isNext }: { stop: ActivityNode; leg: ReturnTyp
         >
           {stop.isCompleted && <Text className="text-xs font-bold text-white">✓</Text>}
         </Pressable>
-        <Text className="w-[68px] text-sm font-semibold text-muted-foreground">{f.time(stop.startTime)}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit className="w-[76px] text-sm font-semibold text-muted-foreground">{f.time(stop.startTime)}</Text>
         <Text className={cn("flex-1 font-semibold text-foreground", stop.isCompleted && "line-through")} numberOfLines={1}>
           {badge.emoji} {stop.title}
         </Text>

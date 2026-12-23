@@ -365,7 +365,7 @@ function TimelineRow({ stop, leg, isNext, isLater }: { stop: ActivityNode; leg: 
         >
           {stop.isCompleted ? "✓" : ""}
         </button>
-        <span className="w-16 shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">{f.time(stop.startTime)}</span>
+        <span className="w-[4.75rem] shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-muted-foreground">{f.time(stop.startTime)}</span>
         <span className={cn("flex-1 truncate font-semibold", stop.isCompleted && "line-through")}>
           {badge.emoji} {stop.title}
         </span>
