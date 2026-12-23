@@ -12,6 +12,7 @@ import { EASE_OUT, useTilt } from "@/lib/motion";
 import { SmartImage } from "./smart-image";
 import { UpNext } from "./up-next";
 import { UnreadChatBadge } from "./trip/trip-chat";
+import { ThinkingDots } from "./planning";
 
 export function TripsList() {
   const trips = useQuery(api.trips.list);
@@ -28,6 +29,7 @@ export function TripsList() {
         {trips && trips.length > 0 && <DemoButton variant="link" />}
       </motion.div>
 
+      <PlanningNow />
       <UpNext />
 
       {trips === undefined ? (
@@ -167,5 +169,38 @@ function DemoButton({ variant }: { variant: "button" | "link" }) {
     >
       {loading ? t("common.loading") : t("trips.loadDemo")}
     </button>
+  );
+}
+
+/**
+ * Trips the AI is still planning. Planning runs on the server, so someone who
+ * closed the planning page sees it here until the trip card replaces it.
+ */
+function PlanningNow() {
+  const jobs = useQuery(api.planning.active);
+  const { t } = useI18n();
+  if (!jobs?.length) return null;
+  return (
+    <ul className="flex flex-col gap-3">
+      {jobs.map((job) => (
+        <motion.li
+          key={job.jobId}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: EASE_OUT }}
+          role="status"
+          className="flex items-center gap-4 rounded-3xl border border-primary/30 bg-primary/10 p-5"
+        >
+          <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary/15 text-2xl">
+            ✈️
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-bold">{t("planning.card", { destination: job.destination })}</p>
+            <p className="text-sm text-muted-foreground">{t("planning.cardBody")}</p>
+          </div>
+          <ThinkingDots className="bg-primary" />
+        </motion.li>
+      ))}
+    </ul>
   );
 }

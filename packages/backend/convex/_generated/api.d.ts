@@ -37,6 +37,7 @@ import type * as lib_fares from "../lib/fares.js";
 import type * as lib_fx from "../lib/fx.js";
 import type * as lib_googlePlaces from "../lib/googlePlaces.js";
 import type * as places from "../places.js";
+import type * as planning from "../planning.js";
 import type * as lib_insertTripTree from "../lib/insertTripTree.js";
 import type * as lib_interview from "../lib/interview.js";
 import type * as lib_localPick from "../lib/localPick.js";
@@ -142,6 +143,7 @@ import type * as users from "../users.js";
 "packing": typeof packing,
 "photos": typeof photos,
 "places": typeof places,
+"planning": typeof planning,
 "prompts": typeof prompts,
 "push": typeof push,
 "seed": typeof seed,

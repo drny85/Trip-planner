@@ -2,10 +2,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { defaultLocale, isLocale, languageInEnglish, translator, type Locale } from "@trip/i18n";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { generateText, NoObjectGeneratedError, Output } from "ai";
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action } from "./_generated/server";
+import { action, internalAction } from "./_generated/server";
 import { getUserId } from "./lib/auth";
 import { classifyRequest, MAX_TOKENS, modelsFor, nextTier, supportsServerFallback, type Tier, type Via } from "./lib/modelRouter";
 import type { z } from "zod";
@@ -13,9 +13,20 @@ import { cleanPreferences, preferenceRules } from "./lib/interview";
 import { IMPROVE_SYSTEM_PROMPT, type ImproveResult, promptBriefSchema, toImproveResult } from "./lib/promptBrief";
 import { type GeneratedTrip, generatedTripSchema, localPickSchema, replanSchema, tipsSchema, toInsights, toNewActivity, toTripTree } from "./lib/tripSchema";
 import { cleanItems, MAX_RUNS_PER_DAY, PACKING_PROMPT, packingContent, packingSchema, summarizeWeather, type TripWeather, weatherRequest } from "./lib/packingAi";
-import { tripWeather } from "./lib/validators";
+import { planRequest, tripWeather } from "./lib/validators";
 
 type Result<T> = { trip: T | null; truncated: boolean; refused: boolean; model: string };
+/** Per-call options. Without a signal, a call gives up after AI_CALL_TIMEOUT_MS. */
+export type CallOptions = { signal?: AbortSignal };
+
+/**
+ * The longest one model call may take when the caller sets no deadline. The SDKs
+ * default to 10 minutes with two retries, which is longer than a Convex action
+ * may run, so a stalled provider used to leave the apps waiting with no answer.
+ */
+export const AI_CALL_TIMEOUT_MS = 4 * 60 * 1000;
+/** One retry for a dropped connection or a 5xx; more would outlast the action. */
+const MAX_RETRIES = 1;
 type Generated = Result<GeneratedTrip>;
 type Spec<S extends z.ZodType> = { system: string; schema: S };
 /** A PDF or image sent along with the text, as base64. */
@@ -31,10 +42,19 @@ export type AiFile = { data: string; mediaType: string; filename?: string };
 export const aiVia = (env: Record<string, string | undefined> = process.env): Via | null =>
   env.AI_GATEWAY_API_KEY ? "gateway" : env.ANTHROPIC_API_KEY ? "anthropic" : null;
 
-export async function generateViaGateway<S extends z.ZodType>(models: string[], tier: Tier, content: string, spec: Spec<S>, file?: AiFile): Promise<Result<z.infer<S>>> {
+export async function generateViaGateway<S extends z.ZodType>(
+  models: string[],
+  tier: Tier,
+  content: string,
+  spec: Spec<S>,
+  file?: AiFile,
+  { signal }: CallOptions = {},
+): Promise<Result<z.infer<S>>> {
   const [primary, ...fallbacks] = models;
   const result = await generateText({
     model: primary!,
+    abortSignal: signal ?? AbortSignal.timeout(AI_CALL_TIMEOUT_MS),
+    maxRetries: MAX_RETRIES,
     system: spec.system,
     ...(file
       ? {
@@ -91,8 +111,15 @@ const anthropicFileBlock = (file: AiFile) =>
         source: { type: "base64" as const, media_type: file.mediaType as "image/jpeg" | "image/png" | "image/gif" | "image/webp", data: file.data },
       };
 
-export async function generateViaAnthropic<S extends z.ZodType>(model: string, tier: Tier, content: string, spec: Spec<S>, file?: AiFile): Promise<Result<z.infer<S>>> {
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+export async function generateViaAnthropic<S extends z.ZodType>(
+  model: string,
+  tier: Tier,
+  content: string,
+  spec: Spec<S>,
+  file?: AiFile,
+  { signal }: CallOptions = {},
+): Promise<Result<z.infer<S>>> {
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: MAX_RETRIES, timeout: AI_CALL_TIMEOUT_MS });
   const response = await client.beta.messages.parse({
     model,
     max_tokens: MAX_TOKENS[tier],
@@ -103,7 +130,7 @@ export async function generateViaAnthropic<S extends z.ZodType>(model: string, t
     output_config: { effort: "medium", format: betaZodOutputFormat(spec.schema) },
     system: spec.system,
     messages: [{ role: "user", content: file ? [anthropicFileBlock(file), { type: "text" as const, text: content }] : content }],
-  });
+  }, { signal: signal ?? AbortSignal.timeout(AI_CALL_TIMEOUT_MS) });
   return {
     trip: (response.parsed_output as z.infer<S> | null) ?? null,
     truncated: response.stop_reason === "max_tokens",
@@ -116,9 +143,11 @@ export async function generateViaAnthropic<S extends z.ZodType>(model: string, t
  * One structured request on the given tier, through whichever path is configured.
  * Shared by trip generation, day re-plans and booking import.
  */
-export const generateStructured = <S extends z.ZodType>(via: Via, tier: Tier, content: string, spec: Spec<S>, file?: AiFile) => {
+export const generateStructured = <S extends z.ZodType>(via: Via, tier: Tier, content: string, spec: Spec<S>, file?: AiFile, options?: CallOptions) => {
   const models = modelsFor(tier, via);
-  return via === "gateway" ? generateViaGateway(models, tier, content, spec, file) : generateViaAnthropic(models[0]!, tier, content, spec, file);
+  return via === "gateway"
+    ? generateViaGateway(models, tier, content, spec, file, options)
+    : generateViaAnthropic(models[0]!, tier, content, spec, file, options);
 };
 
 /** Shared by every prompt that writes activities: local tips and crowd forecasts. */
@@ -153,84 +182,123 @@ const tripSpec = (locale: Locale, localFocus = false) => ({
 });
 const toLocaleArg = (language?: string): Locale => (isLocale(language) ? language : defaultLocale);
 
+/** A failure the traveler should read as is (already in their language). */
+export class PlanError extends Error {}
+
 /**
- * Generates a full Trip -> SubTrip -> Activity tree from a free-text prompt
- * (e.g. "5 days in Tokyo on a moderate budget"), saves it, and returns the new trip id.
+ * How long planning may take in total. A Convex action is stopped after 10 minutes;
+ * stopping ourselves well before that means the traveler always gets an answer.
+ */
+export const PLAN_BUDGET_MS = 8 * 60 * 1000;
+/** Don't start another tier with less time than this left: it would only time out. */
+export const MIN_ATTEMPT_MS = 2 * 60 * 1000;
+
+export type PlanRequest = Infer<typeof planRequest>;
+
+/** Checks a request before any work is queued or any model is paid for. Throws a PlanError. */
+export function checkPlanRequest(request: PlanRequest) {
+  const t = translator(toLocaleArg(request.language));
+  const text = request.prompt.trim();
+  if (text.length < 3) throw new PlanError(t("errors.describeTrip"));
+  if (text.length > 2000) throw new PlanError(t("errors.tooLong"));
+  if (!aiVia()) throw new PlanError("AI is not set up: add AI_GATEWAY_API_KEY or ANTHROPIC_API_KEY to the Convex deployment");
+}
+
+/**
+ * Asks the model for a full Trip -> SubTrip -> Activity tree. Starts on the cheapest
+ * tier that fits the request and moves up a tier when an answer is incomplete, all
+ * inside PLAN_BUDGET_MS. Throws a PlanError the traveler can read.
+ */
+export async function planTripTree(request: PlanRequest, now = Date.now()) {
+  checkPlanRequest(request);
+  const locale = toLocaleArg(request.language);
+  const t = translator(locale);
+  const via = aiVia()!;
+  const text = request.prompt.trim();
+  const spec = tripSpec(locale, request.localFocus);
+  const deadline = now + PLAN_BUDGET_MS;
+
+  const today = new Date(now).toISOString().slice(0, 10);
+  const prefs = request.preferences?.destination.trim() ? cleanPreferences(request.preferences) : null;
+  const content = prefs
+    ? `Today is ${today}.\n\nTrip request: ${text}\n\nThe traveler answered a short interview. Follow these exactly:\n${preferenceRules(prefs)}`
+    : `Today is ${today}.\n\nTrip request: ${text}`;
+
+  let tier: Tier | null = classifyRequest(text, prefs?.days).tier;
+  let lastError = t("errors.incomplete");
+  let attempts = 0;
+
+  while (tier) {
+    const left = deadline - Date.now();
+    if (attempts > 0 && left < MIN_ATTEMPT_MS) break;
+    attempts++;
+    const signal = AbortSignal.timeout(Math.max(left, 1000));
+    let result: Generated;
+    try {
+      result = await generateStructured(via, tier, content, spec, undefined, { signal });
+    } catch (error) {
+      // Out of time: a bigger, slower model won't finish either.
+      if (signal.aborted) throw new PlanError(t("errors.planTimeout"));
+      // A provider error (overloaded, 5xx after the retry): try the next tier's models.
+      console.error(`Trip planning failed on the ${tier} tier`, error);
+      lastError = t("errors.planFailed");
+      tier = process.env.AI_MODEL ? null : nextTier(tier);
+      continue;
+    }
+    if (result.refused) throw new PlanError(t("errors.refused"));
+    if (result.trip && !result.truncated && result.trip.subTrips.length > 0) {
+      return { tree: toTripTree(result.trip), model: result.model, prompt: text };
+    }
+    const next: Tier | null = process.env.AI_MODEL ? null : nextTier(tier);
+    if (result.truncated) {
+      lastError = t("errors.tooManyDays");
+      // A cut-off answer only helps a tier up when that tier has room for a longer one.
+      tier = next && MAX_TOKENS[next] > MAX_TOKENS[tier] ? next : null;
+    } else {
+      tier = next;
+    }
+  }
+  throw new PlanError(lastError);
+}
+
+/**
+ * Generates a trip and waits for it. The apps use planning.start instead, which
+ * runs the same work in the background so a closed tab or a dropped connection
+ * can't lose the result. Kept for older app builds.
  *
  * The model is picked per request by lib/modelRouter.ts. Needs one of these on Convex:
  *   npx convex env set AI_GATEWAY_API_KEY ...         (Vercel AI Gateway, any provider)
  *   npx convex env set ANTHROPIC_API_KEY sk-ant-...   (Claude API directly)
  */
 export const generateTrip = action({
-  args: {
-    prompt: v.string(),
-    /** App language ("es", "ja", …). The itinerary is written in it. Defaults to English. */
-    language: v.optional(v.string()),
-    /** "Hidden gems": favour places locals love over the big tourist sights. */
-    localFocus: v.optional(v.boolean()),
-    /** Answers from the guided interview (lib/interview.ts), followed as exact rules. */
-    preferences: v.optional(
-      v.object({
-        destination: v.string(),
-        days: v.optional(v.number()),
-        month: v.optional(v.string()),
-        travelers: v.optional(v.string()),
-        budget: v.optional(v.string()),
-        pace: v.optional(v.string()),
-        interests: v.optional(v.array(v.string())),
-        notes: v.optional(v.string()),
-      }),
-    ),
-  },
-  handler: async (ctx, { prompt, language, preferences, localFocus }): Promise<Id<"trips">> => {
+  args: planRequest.fields,
+  handler: async (ctx, request): Promise<Id<"trips">> => {
     const userId = await getUserId(ctx);
-    const locale = toLocaleArg(language);
-    const t = translator(locale);
-    const request = prompt.trim();
-    if (request.length < 3) throw new Error(t("errors.describeTrip"));
-    if (request.length > 2000) throw new Error(t("errors.tooLong"));
+    checkPlanRequest(request);
+    const t = translator(toLocaleArg(request.language));
     // Check the plan before spending on AI; saveGenerated checks again.
     const allowance = await ctx.runQuery(internal.billing.allowanceFor, { userId });
     if (allowance.blocked) throw new Error(t(allowance.blocked === "subscribe" ? "errors.subscribeForMore" : "errors.tooManyUpcoming", { max: allowance.maxUpcoming }));
-    const via = aiVia();
-    if (!via) {
-      throw new Error("AI is not set up: add AI_GATEWAY_API_KEY or ANTHROPIC_API_KEY to the Convex deployment");
+    const { tree, model, prompt } = await planTripTree(request);
+    return ctx.runMutation(internal.trips.saveGenerated, { userId, prompt, model, tree });
+  },
+});
+
+/** Background half of planning.start: plans the trip and records how it went on the job. */
+export const runPlanningJob = internalAction({
+  args: { jobId: v.id("planningJobs") },
+  handler: async (ctx, { jobId }) => {
+    const job = await ctx.runQuery(internal.planning.jobForRun, { jobId });
+    if (!job) return;
+    try {
+      const { tree, model, prompt } = await planTripTree(job.request, job.startedAt);
+      await ctx.runMutation(internal.planning.complete, { jobId, prompt, model, tree });
+    } catch (error) {
+      if (!(error instanceof PlanError)) console.error("Trip planning failed", error);
+      const t = translator(toLocaleArg(job.request.language));
+      const message = error instanceof PlanError ? error.message : t("errors.planFailed");
+      await ctx.runMutation(internal.planning.fail, { jobId, error: message });
     }
-    const TRIP_SPEC = tripSpec(locale, localFocus);
-
-    const today = new Date().toISOString().slice(0, 10);
-    const prefs = preferences?.destination.trim() ? cleanPreferences(preferences) : null;
-    const content = prefs
-      ? `Today is ${today}.\n\nTrip request: ${request}\n\nThe traveler answered a short interview. Follow these exactly:\n${preferenceRules(prefs)}`
-      : `Today is ${today}.\n\nTrip request: ${request}`;
-
-    // Start on the cheapest tier that fits the request; if its answer is cut off or
-    // incomplete, retry once per tier upward instead of failing.
-    let tier: Tier | null = classifyRequest(request, prefs?.days).tier;
-    let lastError = t("errors.incomplete");
-
-    while (tier) {
-      const models = modelsFor(tier, via);
-      const result =
-        via === "gateway"
-          ? await generateViaGateway(models, tier, content, TRIP_SPEC)
-          : await generateViaAnthropic(models[0]!, tier, content, TRIP_SPEC);
-
-      if (result.refused) {
-        throw new Error(t("errors.refused"));
-      }
-      if (result.trip && !result.truncated && result.trip.subTrips.length > 0) {
-        return ctx.runMutation(internal.trips.saveGenerated, {
-          userId,
-          prompt: request,
-          model: result.model,
-          tree: toTripTree(result.trip),
-        });
-      }
-      if (result.truncated) lastError = t("errors.tooManyDays");
-      tier = process.env.AI_MODEL ? null : nextTier(tier);
-    }
-    throw new Error(lastError);
   },
 });
 

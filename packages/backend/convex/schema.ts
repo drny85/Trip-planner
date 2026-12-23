@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { flightAlerted, flightSnapshot } from "./lib/alerts";
 import { fareInsights, fareOffer, flexCell } from "./lib/fares";
 import { bookingFields, bookingObject, placementObject } from "./lib/bookings";
-import { activityCategory, activityFields, packingCategory, splitMode, tripWeather } from "./lib/validators";
+import { activityCategory, activityFields, packingCategory, planRequest, splitMode, tripWeather } from "./lib/validators";
 
 export default defineSchema({
   /** One row per Clerk user. `clerkId` is the JWT `subject`. */
@@ -401,6 +401,21 @@ export default defineSchema({
     .index("by_userId", ["userId"])
     .index("by_userId_isRead", ["userId", "isRead"])
     .index("by_tripId", ["tripId"]),
+
+  /**
+   * A trip being planned with AI in the background (planning.ts). The apps watch
+   * the row, so a phone that locks or loses signal still gets the trip.
+   */
+  planningJobs: defineTable({
+    userId: v.string(),
+    status: v.union(v.literal("running"), v.literal("done"), v.literal("failed")),
+    request: planRequest,
+    startedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+    tripId: v.optional(v.id("trips")),
+    /** Why it failed, in the traveler's language. */
+    error: v.optional(v.string()),
+  }).index("by_userId_status", ["userId", "status"]),
 
   /** One row per "Improve with AI" request, for the hourly limit. Rows older than an hour are cleared. */
   promptImprovements: defineTable({ userId: v.string(), at: v.number() }).index("by_userId_at", ["userId", "at"]),

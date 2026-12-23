@@ -34,13 +34,14 @@ const FACTS = [
 const SCENE_ASPECT = 0.6;
 
 /** Milliseconds since the component mounted, updated a few times a second. */
-function useElapsed(every = 250) {
+function useElapsed(since?: number, every = 250) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
-    const start = performance.now();
-    const id = setInterval(() => setElapsed(performance.now() - start), every);
+    const start = since ?? Date.now();
+    const tick = () => setElapsed(Math.max(0, Date.now() - start));
+    const id = setInterval(tick, every);
     return () => clearInterval(id);
-  }, [every]);
+  }, [since, every]);
   return elapsed;
 }
 
@@ -49,9 +50,9 @@ function useElapsed(every = 250) {
  * route at the pace of the progress bar and drops a stop for each stage, a checklist
  * shows what's happening, and a card serves travel facts to read while waiting.
  */
-export function Planning({ prompt }: { prompt: string }) {
+export function Planning({ prompt, startedAt }: { prompt: string; startedAt?: number }) {
   const { t } = useI18n();
-  const elapsed = useElapsed();
+  const elapsed = useElapsed(startedAt);
   const stage = planningStage(elapsed);
   const progress = planningProgress(elapsed);
   const status = t(`generate.${PLANNING_STAGES[stage]!.key}`);
@@ -100,6 +101,7 @@ export function Planning({ prompt }: { prompt: string }) {
           {elapsed > PLANNING_SLOW_AFTER ? t("planning.slow") : t("generate.usuallyTakes")}
         </motion.p>
       </AnimatePresence>
+      <p className="mx-auto max-w-md rounded-2xl bg-muted px-4 py-3 text-center text-sm text-muted-foreground">{t("planning.background")}</p>
     </motion.div>
   );
 }

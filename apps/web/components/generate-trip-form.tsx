@@ -9,6 +9,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { EASE_OUT, rise } from "@/lib/motion";
+import { usePlanTrip } from "@/lib/use-plan-trip";
 import { PlanLimitNotice } from "./billing";
 import { ImprovingOverlay, Planning, ThinkingDots } from "./planning";
 import { TripInterview } from "./trip-interview";
@@ -45,12 +46,12 @@ export function GenerateTripForm() {
 }
 
 function FreeTextForm({ onUseInterview }: { onUseInterview: () => void }) {
-  const generate = useAction(api.ai.generateTrip);
   const improve = useAction(api.ai.improvePrompt);
   const router = useRouter();
   const [prompt, setPrompt] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { plan, planning: loading, startedAt, error: planError } = usePlanTrip((tripId) => router.push(`/trips/${tripId}`));
+  const [improveError, setError] = useState<string | null>(null);
+  const error = planError ?? improveError;
   const [localFocus, setLocalFocus] = useState(false);
   // "Improve with AI": the person's own text (for Undo), and the missing-detail questions.
   const [original, setOriginal] = useState<string | null>(null);
@@ -63,16 +64,8 @@ function FreeTextForm({ onUseInterview }: { onUseInterview: () => void }) {
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!ready || improving) return;
-    setLoading(true);
     setError(null);
-    try {
-      const tripId = await generate({ prompt, language: locale, localFocus });
-      router.push(`/trips/${tripId}`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "";
-      setError(message.match(/Uncaught Error: (.*?)(\n|$)/)?.[1] ?? t("common.somethingWrong"));
-      setLoading(false);
-    }
+    await plan({ prompt, language: locale, localFocus });
   };
 
   const runImprove = async () => {
@@ -108,7 +101,7 @@ function FreeTextForm({ onUseInterview }: { onUseInterview: () => void }) {
   return (
     <AnimatePresence mode="wait">
       {loading ? (
-        <Planning key="planning" prompt={prompt} />
+        <Planning key="planning" prompt={prompt} startedAt={startedAt} />
       ) : (
         <motion.form key="form" onSubmit={submit} exit={{ opacity: 0, y: -12 }} className="flex flex-col gap-6">
           <motion.div {...rise(0)}>

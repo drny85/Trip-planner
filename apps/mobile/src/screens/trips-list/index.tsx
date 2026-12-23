@@ -13,6 +13,7 @@ import { authEnabled } from "@/providers/app-providers";
 import { Button } from "@/components/button";
 import { LinearGradient } from "@/components/gradient";
 import { Icon } from "@/components/icon";
+import { ThinkingDots } from "@/components/thinking-dots";
 import { PressableScale } from "@/components/pressable-scale";
 import { SmartImage } from "@/components/smart-image";
 import { enterUp } from "@/lib/motion";
@@ -60,6 +61,7 @@ export function TripsList() {
         >
           <OfflineBanner cached={isCached} />
           <PrefetchTrips trips={trips} />
+          <PlanningNow />
           {trips.length === 0 ? (
             <EmptyState />
           ) : (
@@ -77,6 +79,41 @@ export function TripsList() {
           )}
         </ScrollView>
       )}
+    </>
+  );
+}
+
+/**
+ * Trips the AI is still planning. Planning runs on the server, so someone who
+ * left the planning screen (or locked their phone) sees it here until the trip
+ * card replaces it.
+ */
+function PlanningNow() {
+  const jobs = useQuery(api.planning.active);
+  const { t } = useI18n();
+  if (!jobs?.length) return null;
+  return (
+    <>
+      {jobs.map((job) => (
+        <Animated.View
+          key={job.jobId}
+          entering={enterUp(0)}
+          className="flex-row items-center gap-4 rounded-3xl border border-primary/30 bg-primary/10 p-5"
+          accessibilityRole="progressbar"
+          accessibilityLabel={t("planning.card", { destination: job.destination })}
+        >
+          <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary/15">
+            <Icon name="airplane" size={22} colorVar="--color-primary" />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Text className="text-base font-bold text-foreground" numberOfLines={1}>
+              {t("planning.card", { destination: job.destination })}
+            </Text>
+            <Text className="text-sm text-muted-foreground">{t("planning.cardBody")}</Text>
+          </View>
+          <ThinkingDots className="bg-primary" />
+        </Animated.View>
+      ))}
     </>
   );
 }

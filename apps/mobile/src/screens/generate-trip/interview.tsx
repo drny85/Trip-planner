@@ -1,4 +1,3 @@
-import { api } from "@trip/backend/api";
 import {
   BUDGET_EMOJI,
   BUDGETS,
@@ -20,7 +19,6 @@ import {
 import { localeNames } from "@trip/i18n";
 import { useI18n } from "@trip/i18n/react";
 import { cn } from "@trip/ui";
-import { useAction } from "convex/react";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { type ComponentRef, type ReactNode, useMemo, useRef, useState } from "react";
@@ -28,6 +26,7 @@ import { ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInLeft, FadeInRight, FadeOut, ZoomIn } from "react-native-reanimated";
 import { Button } from "@/components/button";
 import { PressableScale } from "@/components/pressable-scale";
+import { usePlanTrip } from "@/hooks/use-plan-trip";
 import { CSS_EASE_OUT, EASE_OUT, enterUp } from "@/lib/motion";
 import { Planning } from "./planning";
 import { useOfflineGuard } from "@/hooks/use-offline-guard";
@@ -54,13 +53,11 @@ const tap = () => {
  */
 export function TripInterview({ onTypeInstead }: { onTypeInstead: () => void }) {
   const router = useRouter();
-  const generate = useAction(api.ai.generateTrip);
+  const { plan, planning: loading, startedAt, error } = usePlanTrip((tripId) => router.dismissTo({ pathname: "/trips/[tripId]", params: { tripId } }));
   const { t, f, locale } = useI18n();
   const [answers, setAnswers] = useState<TripPreferences>({ destination: "", interests: [] });
   const [step, setStep] = useState<Step>("where");
   const [direction, setDirection] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const months = useMemo(() => upcomingMonths(6), []);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const text = { t: t as (key: string, vars?: Record<string, string | number>) => string, month: f.month };
@@ -87,21 +84,13 @@ export function TripInterview({ onTypeInstead }: { onTypeInstead: () => void }) 
   const blockedOffline = useOfflineGuard();
   const submit = async () => {
     if (blockedOffline()) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const tripId = await generate({ prompt: summaryPrompt(answers, text), language: locale, preferences: answers });
-      router.dismissTo({ pathname: "/trips/[tripId]", params: { tripId } });
-    } catch (e) {
-      setError(e instanceof Error ? (e.message.match(/Uncaught Error: (.*?)(\n|$)/)?.[1] ?? e.message) : t("common.somethingWrong"));
-      setLoading(false);
-    }
+    await plan({ prompt: summaryPrompt(answers, text), language: locale, preferences: answers });
   };
 
   if (loading) {
     return (
       <ScrollView contentInsetAdjustmentBehavior="automatic" className="flex-1 bg-background" contentContainerClassName="gap-5 p-5">
-        <Planning prompt={summaryParts(answers, text).join(" · ")} />
+        <Planning prompt={summaryParts(answers, text).join(" · ")} startedAt={startedAt} />
       </ScrollView>
     );
   }

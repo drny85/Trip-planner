@@ -16,6 +16,7 @@ import { enterUp } from "@/lib/motion";
 import { TripInterview } from "./interview";
 import { Planning } from "./planning";
 import { useOfflineGuard } from "@/hooks/use-offline-guard";
+import { usePlanTrip } from "@/hooks/use-plan-trip";
 
 const IDEAS = ["idea1", "idea2", "idea3", "idea4"] as const;
 
@@ -38,11 +39,11 @@ export function GenerateTrip() {
 
 function FreeText({ onUseInterview }: { onUseInterview: () => void }) {
   const router = useRouter();
-  const generate = useAction(api.ai.generateTrip);
   const improve = useAction(api.ai.improvePrompt);
   const [prompt, setPrompt] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { plan, planning: loading, startedAt, error: planError } = usePlanTrip((tripId) => router.dismissTo({ pathname: "/trips/[tripId]", params: { tripId } }));
+  const [improveError, setError] = useState<string | null>(null);
+  const error = planError ?? improveError;
   const [localFocus, setLocalFocus] = useState(false);
   const primary = useCSSVariable("--color-primary");
   // "Improve with AI": the person's own text (for Undo), and the missing-detail questions.
@@ -57,16 +58,8 @@ function FreeText({ onUseInterview }: { onUseInterview: () => void }) {
   const blockedOffline = useOfflineGuard();
   const submit = async () => {
     if (blockedOffline()) return;
-    setLoading(true);
     setError(null);
-    try {
-      const tripId = await generate({ prompt, language: locale, localFocus });
-      router.dismissTo({ pathname: "/trips/[tripId]", params: { tripId } });
-    } catch (e) {
-      setError(e instanceof Error ? cleanError(e.message) : t("common.somethingWrong"));
-    } finally {
-      setLoading(false);
-    }
+    await plan({ prompt, language: locale, localFocus });
   };
 
   const runImprove = async () => {
@@ -102,7 +95,7 @@ function FreeText({ onUseInterview }: { onUseInterview: () => void }) {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" className="flex-1 bg-background" contentContainerClassName="gap-5 p-5" keyboardShouldPersistTaps="handled">
       {loading ? (
-        <Planning />
+        <Planning startedAt={startedAt} />
       ) : (
         <Animated.View entering={enterUp(0)} className="gap-1">
           <Text className="text-3xl font-extrabold tracking-tight text-foreground">{t("generate.title")}</Text>
@@ -224,9 +217,4 @@ function FreeText({ onUseInterview }: { onUseInterview: () => void }) {
       )}
     </ScrollView>
   );
-}
-
-/** Convex wraps server errors as "[CONVEX A(ai:generateTrip)] ... Uncaught Error: <message>". */
-function cleanError(message: string) {
-  return message.match(/Uncaught Error: (.*?)(\n|$)/)?.[1] ?? message;
 }
