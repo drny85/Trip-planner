@@ -158,3 +158,16 @@ test("a finished trip sends a push that opens it", async () => {
   const push = scheduled.find((f) => f.name.includes("push"));
   expect(push?.args[0]).toMatchObject({ tokens: ["ExponentPushToken[ana]"], body: "Tu viaje está listo. Toca para abrirlo.", data: { tripId, screen: "planned" } });
 });
+
+test("a plan that filled up while planning fails the job without saving anything", async () => {
+  vi.useFakeTimers(); // keeps the queued action from running
+  vi.stubEnv("CLERK_JWT_ISSUER_DOMAIN", "https://example.clerk.accounts.dev");
+  const t = convexTest(schema, modules);
+  const ana = t.withIdentity({ subject: "user_ana" });
+  const jobId = await ana.mutation(api.planning.start, { prompt: "2 days in Tokyo" });
+  // Meanwhile the free trip got used up elsewhere.
+  await t.run((ctx) => ctx.db.insert("billing", { userId: "user_ana", tripsCreated: 1, subscribed: false }));
+  expect(await t.mutation(internal.planning.complete, { jobId, prompt: "2 days in Tokyo", model: "m", tree: tokyoAdventure })).toBeNull();
+  expect(await ana.query(api.planning.get, { jobId })).toMatchObject({ status: "failed", error: expect.stringContaining("Subscribe") });
+  expect(await t.run((ctx) => ctx.db.query("trips").collect())).toHaveLength(0);
+});

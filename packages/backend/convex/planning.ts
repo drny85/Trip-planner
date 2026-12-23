@@ -104,30 +104,34 @@ export const complete = internalMutation({
   handler: async (ctx, { jobId, prompt, model, tree }) => {
     const job = await ctx.db.get("planningJobs", jobId);
     if (job?.status !== "running") return null;
-    try {
-      const tripId = await saveGeneratedTrip(ctx, { userId: job.userId, prompt, model, tree });
-      await ctx.db.patch("planningJobs", jobId, { status: "done", tripId, finishedAt: Date.now() });
-      // A push for whoever locked the phone or left the app while waiting. The app
-      // hides it when it's open (it opens the trip itself).
-      const tokens = await ctx.db
-        .query("pushTokens")
-        .withIndex("by_userId", (q) => q.eq("userId", job.userId))
-        .collect();
-      if (tokens.length > 0) {
-        const t = translator(localeOf(job.request.language));
-        await ctx.scheduler.runAfter(0, internal.push.send, {
-          tokens: tokens.map((row) => row.token),
-          title: tree.title,
-          body: t("planning.ready"),
-          data: { tripId, screen: "planned" },
-        });
-      }
-      return tripId;
-    } catch (error) {
-      // The plan filled up while this one was being written (another trip saved meanwhile).
-      await ctx.db.patch("planningJobs", jobId, { status: "failed", error: error instanceof Error ? error.message : String(error), finishedAt: Date.now() });
+    // The plan may have filled up while this one was being written (another trip saved
+    // meanwhile). Checked before any write; anything thrown below rolls the whole
+    // mutation back and the action marks the job failed.
+    const allowance = await tripAllowance(ctx, job.userId);
+    if (allowance.blocked) {
+      const t = translator(localeOf(job.request.language));
+      const error = t(allowance.blocked === "subscribe" ? "errors.subscribeForMore" : "errors.tooManyUpcoming", { max: allowance.maxUpcoming });
+      await ctx.db.patch("planningJobs", jobId, { status: "failed", error, finishedAt: Date.now() });
       return null;
     }
+    const tripId = await saveGeneratedTrip(ctx, { userId: job.userId, prompt, model, tree });
+    await ctx.db.patch("planningJobs", jobId, { status: "done", tripId, finishedAt: Date.now() });
+    // A push for whoever locked the phone or left the app while waiting. The app
+    // hides it when it's open (it opens the trip itself).
+    const tokens = await ctx.db
+      .query("pushTokens")
+      .withIndex("by_userId", (q) => q.eq("userId", job.userId))
+      .collect();
+    if (tokens.length > 0) {
+      const t = translator(localeOf(job.request.language));
+      await ctx.scheduler.runAfter(0, internal.push.send, {
+        tokens: tokens.map((row) => row.token),
+        title: tree.title,
+        body: t("planning.ready"),
+        data: { tripId, screen: "planned" },
+      });
+    }
+    return tripId;
   },
 });
 
