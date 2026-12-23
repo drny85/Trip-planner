@@ -107,7 +107,7 @@ Until these are set, everything runs as a single demo user.
 1. Create a Clerk application and enable the Convex integration in the Clerk dashboard. Copy the Frontend API URL.
 2. `npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev` (in `packages/backend`)
 3. Web: set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in `apps/web/.env.local`.
-4. Mobile: set `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` in `apps/mobile/.env.local`. Sign-in uses Clerk's hosted pages (`useHostedAuth`). Add the app's callback for bundle id `com.tripplanner.app` in Clerk, and use a development build (`npx expo run:ios`) because hosted auth needs the native config plugin.
+4. Mobile: set `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` in `apps/mobile/.env.local`. Sign-in uses Clerk's hosted pages (`useHostedAuth`). Add the app's callback for bundle id `net.robertdev.tripplanner` in Clerk, and use a development build (`npx expo run:ios`) because hosted auth needs the native config plugin.
 
 Once `CLERK_JWT_ISSUER_DOMAIN` is set, the backend rejects anonymous calls. Trips created in demo mode belong to `demo-user` and won't show up for real accounts.
 

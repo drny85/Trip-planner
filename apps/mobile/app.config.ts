@@ -120,7 +120,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   userInterfaceStyle: "automatic",
   ios: {
     icon: "./assets/expo.icon",
-    bundleIdentifier: "com.tripplanner.app",
+    bundleIdentifier: "net.robertdev.tripplanner",
     // Lets the system prompts below follow the phone's language.
     infoPlist: { CFBundleAllowMixedLocalizations: true },
   },
@@ -140,7 +140,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: "./assets/images/android-icon-monochrome.png",
     },
     predictiveBackGestureEnabled: false,
-    package: "com.tripplanner.app",
+    package: "net.robertdev.tripplanner",
     // Native day maps on Android use Google Maps, which needs a key; without one they stay hidden.
     ...(process.env.GOOGLE_MAPS_ANDROID_API_KEY ? { config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID_API_KEY } } } : {}),
   },
@@ -228,8 +228,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // (registered at runtime in src/widgets, so it needs no entry here).
       "expo-widgets",
       {
-        bundleIdentifier: "com.tripplanner.app.ExpoWidgetsTarget",
-        groupIdentifier: "group.com.tripplanner.app",
+        bundleIdentifier: "net.robertdev.tripplanner.ExpoWidgetsTarget",
+        groupIdentifier: "group.net.robertdev.tripplanner",
         widgets: [
           {
             name: "NextStop",
