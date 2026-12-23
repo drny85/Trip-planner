@@ -191,7 +191,7 @@ function Itinerary({ trip, mode, storyToken }: { trip: PublicTripDetails | TripD
                 <motion.div
                   initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
                   whileInView={{ scale: 1, rotate: 0, opacity: 1 }}
-                  viewport={{ once: true, margin: "-80px" }}
+                  viewport={{ once: true, margin: "-80px 0px" }}
                   transition={{ type: "spring", bounce: 0.5, duration: 0.7 }}
                   className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-emerald-500 text-primary-foreground shadow-lg shadow-primary/25"
                 >
@@ -403,7 +403,7 @@ function DaySection({ id, children }: { id: string; children: ReactNode }) {
       data-day={id}
       initial={{ opacity: 0, y: 32 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
+      viewport={{ once: true, margin: "-80px 0px" }}
       transition={{ duration: 0.6, ease: EASE_OUT }}
       className="mt-10"
     >
@@ -430,7 +430,7 @@ function RevealOnScroll({ index, children }: { index: number; children: ReactNod
     <motion.div
       initial={{ opacity: 0, x: -24 }}
       whileInView={{ opacity: 1, x: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
+      viewport={{ once: true, margin: "-40px 0px" }}
       transition={{ duration: 0.5, ease: EASE_OUT, delay: Math.min(index, 4) * 0.06 }}
     >
       {children}
