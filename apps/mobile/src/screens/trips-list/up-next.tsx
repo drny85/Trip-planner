@@ -111,9 +111,12 @@ export function UpNext() {
           </Animated.View>
 
           <View className="flex-row flex-wrap gap-2">
-            <Button size="sm" variant="light" icon="check" onPress={markDone}>
-              {step ? t("mobileUpNext.stepDone") : t("upNext.markDone")}
-            </Button>
+            {/* Checking off a stop weeks before the trip isn't what this card is for. */}
+            {next.startsInDays <= 1 && (
+              <Button size="sm" variant="light" icon="check" onPress={markDone}>
+                {step ? t("mobileUpNext.stepDone") : t("upNext.markDone")}
+              </Button>
+            )}
             <Button size="sm" variant="glass" icon="directions" onPress={() => void openDirections(activity)}>
               {t("upNext.directions")}
             </Button>

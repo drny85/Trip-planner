@@ -9,6 +9,7 @@ import { deleteMemory } from "./memories";
 import { deleteVotesFor } from "./groupVotes";
 import { activityFields } from "./lib/validators";
 import { subtree } from "./lib/subtree";
+import { retimeAfterMove } from "./lib/retime";
 
 /** Drops a subcategory that doesn't belong under the activity's category. */
 const checkedSubcategory = (category: Doc<"activities">["category"], subcategory?: string) =>
@@ -161,11 +162,16 @@ export const move = mutation({
     }
 
     const sameList = activity.subTripId === toSubTripId && activity.parentId === toParentId;
-    const source = (await siblings(ctx, activity.subTripId, activity.parentId)).filter((a) => a._id !== activityId);
-    const dest = sameList ? source : await siblings(ctx, toSubTripId, toParentId);
+    const original = await siblings(ctx, activity.subTripId, activity.parentId);
+    const source = original.filter((a) => a._id !== activityId);
+    const dest = sameList ? [...source] : await siblings(ctx, toSubTripId, toParentId);
+    const destBefore = sameList ? original : [...dest];
     dest.splice(Math.max(0, Math.min(toIndex, dest.length)), 0, activity);
 
     await renumber(ctx, dest, { subTripId: toSubTripId, parentId: toParentId });
+    // Keep the day's times in order (lib/retime.ts).
+    const times = retimeAfterMove(destBefore, dest, activityId, sameList);
+    await Promise.all([...times].map(([id, startTime]) => ctx.db.patch("activities", id as Id<"activities">, { startTime })));
     if (!sameList) await renumber(ctx, source);
     // Descendants follow their parent to the new day.
     if (activity.subTripId !== toSubTripId) {

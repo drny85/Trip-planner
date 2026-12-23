@@ -58,7 +58,7 @@ export function ActivityItem({ activity, trip, index, count, isDragging, onDragS
         disabled={!canCheck}
         whileTap={canCheck ? { scale: 0.85 } : undefined}
         className={cn(
-          "absolute -left-[3.15rem] top-5 z-10 grid h-8 w-8 place-items-center rounded-full border-2 text-sm font-bold shadow-sm transition-colors duration-200",
+          "absolute -left-[2.4rem] top-5 sm:-left-[3.15rem] z-10 grid h-8 w-8 place-items-center rounded-full border-2 text-sm font-bold shadow-sm transition-colors duration-200",
           done ? "border-success bg-success text-card" : "border-border bg-card",
           canCheck && !done && "hover:border-primary",
         )}

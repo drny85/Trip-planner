@@ -5,7 +5,7 @@ import type { Id } from "@trip/backend/dataModel";
 import { optimisticMove } from "@trip/backend/optimistic";
 import type { PublicTripDetails, TripDetails } from "@trip/backend/types";
 import { useI18n } from "@trip/i18n/react";
-import { cn, dayTitle } from "@trip/ui";
+import { cn, dayTitle, tripLength } from "@trip/ui";
 import { useMutation, useQuery } from "convex/react";
 import { AnimatePresence, LayoutGroup, animate, motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
 import Link from "next/link";
@@ -198,8 +198,8 @@ function Itinerary({ trip, mode, storyToken }: { trip: PublicTripDetails | TripD
                   <span className="text-[10px] font-semibold uppercase leading-none tracking-wider opacity-80">{t("trip.day")}</span>
                   <span className="-mt-2 text-xl font-extrabold leading-none">{subTrip.dayNumber}</span>
                 </motion.div>
-                <div className="min-w-0">
-                  <h2 className="truncate text-2xl font-bold tracking-tight">{dayTitle(subTrip.title)}</h2>
+                <div className="min-w-0 flex-1">
+                  <h2 className="line-clamp-2 text-balance text-xl font-bold leading-tight tracking-tight sm:text-2xl">{dayTitle(subTrip.title)}</h2>
                   <p className="text-sm text-muted-foreground">
                     {[subTrip.date && f.weekday(subTrip.date), subTrip.location, t("trip.stops", { count: subTrip.activities.length })]
                       .filter(Boolean)
@@ -211,7 +211,7 @@ function Itinerary({ trip, mode, storyToken }: { trip: PublicTripDetails | TripD
 
               <DayMap activities={subTrip.activities} />
 
-              <ol className="relative ml-7 border-l-2 border-dashed border-border pl-8">
+              <ol className="relative ml-3 border-l-2 border-dashed border-border pl-5 sm:ml-7 sm:pl-8">
                 <TimelineFill />
                 <AnimatePresence initial={false}>
                   {subTrip.activities.map((activity, index) => (
@@ -355,7 +355,8 @@ function Stats({ trip, readOnly }: { trip: PublicTripDetails; readOnly: boolean 
   const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
   const { t } = useI18n();
   const stats = [
-    { label: t("trip.statDays"), value: trip.subTrips.length, suffix: "" },
+    // From the dates, not the sections: a multi-day leg ("Kyoto, days 4-5") is one section.
+    { label: t("trip.statDays"), value: tripLength(trip.startDate, trip.endDate) || trip.subTrips.length, suffix: "" },
     { label: t("trip.statActivities"), value: total, suffix: "" },
     { label: t("trip.statDone"), value: percent, suffix: "%" },
   ];
